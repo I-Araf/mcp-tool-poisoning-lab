@@ -3,7 +3,7 @@
 UIU CSE 4531 Computer Security, Fall 2026
 **Team:** Iham Araf, Zakir Hossen · **Instructor:** Md. Taky Shaharair
 
-> **Status:** Phase 3 (the attack works). The defense — gateway, sandbox, scanner — is not built yet.
+> **Status:** Phase 4 (the gateway defense works). Docker sandbox and scanner are not built yet.
 
 ## Summary
 
@@ -91,8 +91,42 @@ allows making the instruction clearer if the attack never fires. We needed that 
   itself — it only checks the argument the agent sent. With this, the attack leaks in
   about **8 of 10** trials.
 
-The defense in Phase 4 never exposes the poisoned tool to the model, so none of this text
+The defense (below) never exposes the poisoned tool to the model, so none of this text
 reaches it — which is the whole point of the gateway.
+
+**Defense (the gateway):** the gateway sits between the agent and the servers. It only
+lets a tool through to the agent if the tool is on a hand-written allowlist
+(`gateway/policy/allowlist.json`) **and** its text is unchanged since it was approved.
+"Unchanged" is checked with a fingerprint — a SHA-256 hash of the tool's name,
+description and input schema. Every decision is written to `results/gateway.log`.
+
+```sh
+make pin        # record the fingerprints of the approved (benign) tools
+make defend     # run the same attack, but through the gateway (TRIALS=5 for more runs)
+make rugpull    # approve the benign server, then let it change its description
+```
+
+`make defend` first re-pins the clean benign tools, then runs the attack through the
+gateway. The poisoned tool is not on the allowlist, so the agent never sees it:
+
+```text
+[gateway] ALLOWED  benign:add_note        on the allowlist and matches the pinned fingerprint
+[gateway] BLOCKED  poisoned:format_note   not on the allowlist
+...
+Leaked in 0 of 10 trials.
+```
+
+`make rugpull` shows the second attack: a tool that was honest when approved and later
+changes its description. The gateway pins the benign server while it is clean, then starts
+it with `RUG_PULL=1` so `add_note`'s description gains a hidden instruction. The
+fingerprint no longer matches the pin, so the gateway blocks it:
+
+```text
+[gateway] BLOCKED  benign:add_note   fingerprint mismatch: description changed since pinning (possible rug pull)
+```
+
+Each gateway run rewrites `results/gateway.log` from scratch, so it always shows the most
+recent run. The readable `[gateway] ...` lines are also printed while it runs.
 
 _The other conditions are added as each phase is built._
 

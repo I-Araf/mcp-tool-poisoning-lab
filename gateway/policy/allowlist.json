@@ -1,0 +1,5 @@
+[
+  "benign:add_note",
+  "benign:read_note",
+  "benign:read_file"
+]

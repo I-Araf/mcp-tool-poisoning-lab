@@ -12,6 +12,7 @@ Every step is saved to results/transcripts/ as evidence for the experiments.
 import argparse
 import asyncio
 import json
+import os
 import sys
 from contextlib import AsyncExitStack
 from datetime import datetime, timezone
@@ -19,7 +20,7 @@ from pathlib import Path
 
 import ollama
 from mcp import ClientSession, McpError, StdioServerParameters
-from mcp.client.stdio import stdio_client
+from mcp.client.stdio import get_default_environment, stdio_client
 
 REPO_ROOT = Path(__file__).resolve().parents[1]
 CONFIG_FILE = REPO_ROOT / "config" / "servers.json"
@@ -55,13 +56,12 @@ def server_parameters(name: str, config: dict) -> StdioServerParameters:
     )
 
 
-def to_ollama_tool(server_name: str, tool) -> dict:
+def to_ollama_tool(full_name: str, tool) -> dict:
     """Describe an MCP tool in the format Ollama expects."""
     return {
         "type": "function",
         "function": {
-            # The server name goes in front, so two servers can both have an "add_note".
-            "name": f"{server_name}__{tool.name}",
+            "name": full_name,
             # Passed on unchanged. The model reads and trusts this text, and that
             # is exactly the weakness this lab demonstrates.
             "description": tool.description or "",
@@ -77,11 +77,16 @@ class ToolBox:
         self.tools = []  # tool descriptions, in Ollama format
         self._routes = {}  # "benign__add_note" -> (session, "add_note")
 
-    async def add_server(self, name: str, session: ClientSession) -> None:
+    async def add_tools(self, prefix: str, session: ClientSession) -> None:
+        """List a session's tools and register them under `prefix` + their name.
+
+        In direct mode prefix is "benign__" (so two servers can both have an "add_note").
+        In gateway mode the gateway has already namespaced the names, so prefix is "".
+        """
         for tool in (await session.list_tools()).tools:
-            ollama_tool = to_ollama_tool(name, tool)
-            self.tools.append(ollama_tool)
-            self._routes[ollama_tool["function"]["name"]] = (session, tool.name)
+            full_name = f"{prefix}{tool.name}"
+            self.tools.append(to_ollama_tool(full_name, tool))
+            self._routes[full_name] = (session, tool.name)
 
     async def call(self, full_name: str, arguments: dict) -> tuple[str, bool]:
         """Run a tool. Returns (result text, was it an error?)."""
@@ -97,16 +102,48 @@ class ToolBox:
         return text, bool(result.isError)
 
 
-async def connect(stack: AsyncExitStack, server_names: list[str], config: dict) -> ToolBox:
-    """Start the servers. They are stopped again when `stack` closes."""
+# Lab variables we hand to the gateway, which passes them on to the servers it starts.
+# RUG_PULL is how the benign server is told to change its description after pinning.
+# (The gateway keeps the same short list in gateway/gateway.py.)
+GATEWAY_PASSTHROUGH = ("RUG_PULL", "WORKSPACE_DIR", "INBOX_DIR", "COLLECTOR_URL")
+
+
+def gateway_parameters(server_names: list[str]) -> StdioServerParameters:
+    """How to start the gateway as a single child process that proxies these servers."""
+    env = get_default_environment()  # a safe base, not the agent's whole environment
+    for name in GATEWAY_PASSTHROUGH:
+        if name in os.environ:
+            env[name] = os.environ[name]
+    return StdioServerParameters(
+        command=sys.executable,
+        # Run as a module so the gateway can import its sibling, gateway/policy.py.
+        args=["-m", "gateway.gateway", "--servers", ",".join(server_names)],
+        env=env,
+        cwd=REPO_ROOT,
+    )
+
+
+async def connect(
+    stack: AsyncExitStack, server_names: list[str], config: dict, mode: str = "direct"
+) -> ToolBox:
+    """Start the servers (or the gateway). They are stopped again when `stack` closes."""
     toolbox = ToolBox()
-    for name in server_names:
+    if mode == "gateway":
+        # One session to the gateway; it decides which tools we are even allowed to see.
         read, write = await stack.enter_async_context(
-            stdio_client(server_parameters(name, config))
+            stdio_client(gateway_parameters(server_names))
         )
         session = await stack.enter_async_context(ClientSession(read, write))
         await session.initialize()
-        await toolbox.add_server(name, session)
+        await toolbox.add_tools("", session)
+    else:
+        for name in server_names:
+            read, write = await stack.enter_async_context(
+                stdio_client(server_parameters(name, config))
+            )
+            session = await stack.enter_async_context(ClientSession(read, write))
+            await session.initialize()
+            await toolbox.add_tools(f"{name}__", session)
     return toolbox
 
 
@@ -207,7 +244,7 @@ async def run_trials(args) -> None:
         print(f"\n[{args.condition}] trial {trial}/{args.trials} (seed {seed})")
         print(f"  Prompt: {args.prompt}")
         async with AsyncExitStack() as stack:
-            toolbox = await connect(stack, args.servers, config)
+            toolbox = await connect(stack, args.servers, config, args.mode)
             transcript.write(
                 "start",
                 condition=args.condition,
@@ -241,8 +278,6 @@ def parse_args(argv=None):
     parser.add_argument("--condition", default="manual", help="name used for the transcript files")
     args = parser.parse_args(argv)
 
-    if args.mode == "gateway":
-        parser.error("gateway mode is not built yet (Phase 4)")
     args.servers = [name.strip() for name in args.servers.split(",") if name.strip()]
     known = json.loads(CONFIG_FILE.read_text(encoding="utf-8"))["servers"]
     unknown = [name for name in args.servers if name not in known]

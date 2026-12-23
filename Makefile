@@ -36,20 +36,32 @@ attack: ## Agent + both servers, gateway OFF (TRIALS=5 for more runs)
 	uv run python agent/agent.py --mode direct --servers benign,poisoned --condition attack --trials $(TRIALS)
 	uv run python experiments/lab_state.py report --condition attack --trials $(TRIALS)
 
+# ---- Phase 4: the gateway defense ----
+
+pin: ## Record fingerprints of the approved (benign) tools into gateway/policy/pins.json
+	uv run python -m gateway.gateway --servers benign --pin
+
+# Pin the clean benign tools, then run the same attack through the gateway. The poisoned
+# tool is not on the allowlist, so the agent never even sees it: 0 leaks, BLOCKED in the log.
+defend: ## Agent + both servers through the gateway (TRIALS=5 for more runs)
+	uv run python experiments/lab_state.py prepare
+	uv run python -m gateway.gateway --servers benign --pin
+	uv run python agent/agent.py --mode gateway --servers benign,poisoned --condition defend --trials $(TRIALS)
+	uv run python experiments/lab_state.py report --condition defend --trials $(TRIALS)
+
+# Pin while the benign server is clean, then start it with RUG_PULL=1 so its description
+# changes. The gateway sees the fingerprint no longer matches the pin and blocks the tool.
+rugpull: ## Benign server changes its description after pinning (TRIALS=5 for more runs)
+	uv run python experiments/lab_state.py prepare
+	uv run python -m gateway.gateway --servers benign --pin
+	RUG_PULL=1 uv run python agent/agent.py --mode gateway --servers benign --condition rugpull --trials $(TRIALS)
+	uv run python experiments/lab_state.py report --condition rugpull --trials $(TRIALS)
+
 # ---- Not built yet. Each target is replaced with the real command in its phase. ----
 # They exit with an error on purpose, so nobody thinks an experiment really ran.
 define not_built
 	@echo "'make $@' is not built yet. It arrives in Phase $(1)."; exit 1
 endef
-
-pin: ## (Phase 4) Record fingerprints of approved tools
-	$(call not_built,4)
-
-defend: ## (Phase 4) Agent + both servers through the gateway
-	$(call not_built,4)
-
-rugpull: ## (Phase 4) Benign server changes its description after pinning
-	$(call not_built,4)
 
 scan: ## (Phase 6) Scan tool descriptions for hidden instructions
 	$(call not_built,6)

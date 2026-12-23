@@ -91,7 +91,7 @@ def test_real_config_starts_the_benign_server():
     assert (agent.REPO_ROOT / params.args[0]).is_file()
 
 
-@pytest.mark.parametrize("argv", [["--mode", "gateway"], ["--servers", "nope"], ["--trials", "0"]])
+@pytest.mark.parametrize("argv", [["--servers", "nope"], ["--trials", "0"], ["--mode", "sideways"]])
 def test_bad_options_are_refused(argv):
     with pytest.raises(SystemExit):
         agent.parse_args(argv)
