@@ -3,7 +3,7 @@
 UIU CSE 4531 Computer Security, Fall 2026
 **Team:** Iham Araf, Zakir Hossen · **Instructor:** Md. Taky Shaharair
 
-> **Status:** Phase 0 (project scaffold). The attack and the defense are not built yet.
+> **Status:** Phase 1 (benign server). The attack and the defense are not built yet.
 
 ## Summary
 
@@ -37,7 +37,7 @@ flowchart LR
 ## Setup
 
 You need [uv](https://docs.astral.sh/uv/), [Ollama](https://ollama.com) (running), and
-Docker Desktop (from Phase 5).
+Docker Desktop (from Phase 5). `make inspect` also needs [Node.js](https://nodejs.org).
 
 ```sh
 make setup   # install packages, download the model (about 5 GB)
@@ -47,7 +47,10 @@ make         # list all commands
 
 ## Running each condition
 
-_To be written as each phase is built._
+**Look at the benign server by hand:** `make inspect` opens MCP Inspector, where you can
+list the server's three tools (`add_note`, `read_note`, `read_file`) and call them.
+
+_The experiment conditions are added as each phase is built._
 
 ## Results
 

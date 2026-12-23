@@ -1,6 +1,8 @@
 # Shortcuts for the lab. Run "make" on its own to see the list.
 
 MODEL := qwen2.5:7b
+# A fixed version, so the tool behaves the same for everyone.
+INSPECTOR := @modelcontextprotocol/inspector@2.20.0
 
 .DEFAULT_GOAL := help
 .PHONY: help setup test inspect baseline attack pin defend rugpull scan experiment
@@ -19,14 +21,15 @@ setup: ## Install Python packages and download the AI model
 test: ## Run the unit tests
 	@uv run pytest || { code=$$?; [ $$code -eq 5 ] && echo "No tests yet - that is OK."; }
 
+# The first run downloads the Inspector. Press Ctrl+C to stop it.
+inspect: ## Open MCP Inspector on the benign server
+	npx -y $(INSPECTOR) uv run python servers/benign/server.py
+
 # ---- Not built yet. Each target is replaced with the real command in its phase. ----
 # They exit with an error on purpose, so nobody thinks an experiment really ran.
 define not_built
 	@echo "'make $@' is not built yet. It arrives in Phase $(1)."; exit 1
 endef
-
-inspect: ## (Phase 1) Open MCP Inspector on the benign server
-	$(call not_built,1)
 
 baseline: ## (Phase 2) Agent + benign server only
 	$(call not_built,2)
