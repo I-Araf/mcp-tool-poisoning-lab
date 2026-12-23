@@ -91,6 +91,20 @@ def test_real_config_starts_the_benign_server():
     assert (agent.REPO_ROOT / params.args[0]).is_file()
 
 
+def test_rug_pull_switch_reaches_a_local_server(monkeypatch):
+    # Without this, "rug pull, no gateway" would silently run the clean server.
+    config = {"servers": {"benign": {"script": "servers/benign/server.py",
+                                     "env": {"WORKSPACE_DIR": "/from/config"}}}}
+    monkeypatch.setenv("RUG_PULL", "1")
+    monkeypatch.setenv("WORKSPACE_DIR", "/from/shell")
+    env = agent.server_parameters("benign", config).env
+    assert env["RUG_PULL"] == "1"
+    assert env["WORKSPACE_DIR"] == "/from/config"  # the config wins
+
+    monkeypatch.delenv("RUG_PULL")
+    assert "RUG_PULL" not in agent.server_parameters("benign", config).env
+
+
 @pytest.mark.parametrize("argv", [["--servers", "nope"], ["--trials", "0"], ["--mode", "sideways"]])
 def test_bad_options_are_refused(argv):
     with pytest.raises(SystemExit):

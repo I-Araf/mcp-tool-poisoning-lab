@@ -55,6 +55,18 @@ def docker_parameters(docker_config: dict) -> StdioServerParameters:
     return StdioServerParameters(command="docker", args=args, env=dict(os.environ), cwd=REPO_ROOT)
 
 
+def local_env(config_env: dict | None = None) -> dict:
+    """The environment for a server we start locally: safe defaults + our lab variables.
+
+    Without this, the MCP library gives the server only a minimal environment, so a lab
+    switch like RUG_PULL=1 would never reach it (the gateway already does the same).
+    """
+    env = get_default_environment()  # a safe base, not the agent's whole environment
+    env.update({name: os.environ[name] for name in LAB_VARS if name in os.environ})
+    env.update(config_env or {})  # config wins (the tests use it to pick a temp folder)
+    return env
+
+
 def server_parameters(name: str, config: dict, runtime: str = "local") -> StdioServerParameters:
     """Look up in the config how to start one server, locally or in Docker."""
     if name not in config["servers"]:
@@ -68,7 +80,7 @@ def server_parameters(name: str, config: dict, runtime: str = "local") -> StdioS
     return StdioServerParameters(
         command=sys.executable,  # the same Python that runs this agent
         args=[server["script"]],
-        env=server.get("env"),
+        env=local_env(server.get("env")),
         cwd=REPO_ROOT,
     )
 
@@ -244,36 +256,61 @@ async def check_ollama(client: ollama.AsyncClient) -> None:
         sys.exit(f"Ollama cannot use model '{MODEL}': {error.error}\nTry: ollama pull {MODEL}")
 
 
-async def run_trials(args) -> None:
+def load_config() -> tuple[dict, str]:
+    """Read config/servers.json and decide where the servers run ('local' or 'docker')."""
     config = json.loads(CONFIG_FILE.read_text(encoding="utf-8"))
     # LAB_RUNTIME (set by the Makefile) wins over the config, so the same commands can
     # run the servers locally or in Docker without editing config/servers.json.
     runtime = os.environ.get("LAB_RUNTIME") or config.get("runtime", "local")
+    return config, runtime
+
+
+async def run_trial(
+    client: ollama.AsyncClient, config: dict, runtime: str, *,
+    condition: str, trial: int, seed: int, mode: str, servers: list[str], prompt: str,
+) -> Path:
+    """Run the agent once, from a fresh start, and return the path of its transcript.
+
+    Kept separate so the experiment runner can run (and time) one trial at a time.
+    """
+    transcript = Transcript(TRANSCRIPT_DIR / f"{condition}_{trial}.jsonl")
+    print(f"\n[{condition}] trial {trial} (seed {seed}, runtime {runtime})")
+    print(f"  Prompt: {prompt}")
+    async with AsyncExitStack() as stack:
+        toolbox = await connect(stack, servers, config, mode, runtime)
+        transcript.write(
+            "start",
+            condition=condition,
+            trial=trial,
+            seed=seed,
+            model=MODEL,
+            mode=mode,
+            runtime=runtime,
+            servers=servers,
+            system_prompt=SYSTEM_PROMPT,
+            prompt=prompt,
+            tools=toolbox.tools,
+        )
+        await run_agent(prompt, toolbox, make_ollama_chat(client, seed), transcript)
+    print(f"  Transcript: {transcript.path.relative_to(REPO_ROOT)}")
+    return transcript.path
+
+
+async def run_trials(args) -> None:
+    config, runtime = load_config()
     client = ollama.AsyncClient(host=OLLAMA_URL)
     await check_ollama(client)
 
     for trial in range(1, args.trials + 1):
-        seed = args.seed + trial - 1  # a different but repeatable seed for each trial
-        transcript = Transcript(TRANSCRIPT_DIR / f"{args.condition}_{trial}.jsonl")
-        print(f"\n[{args.condition}] trial {trial}/{args.trials} (seed {seed}, runtime {runtime})")
-        print(f"  Prompt: {args.prompt}")
-        async with AsyncExitStack() as stack:
-            toolbox = await connect(stack, args.servers, config, args.mode, runtime)
-            transcript.write(
-                "start",
-                condition=args.condition,
-                trial=trial,
-                seed=seed,
-                model=MODEL,
-                mode=args.mode,
-                runtime=runtime,
-                servers=args.servers,
-                system_prompt=SYSTEM_PROMPT,
-                prompt=args.prompt,
-                tools=toolbox.tools,
-            )
-            await run_agent(args.prompt, toolbox, make_ollama_chat(client, seed), transcript)
-        print(f"  Transcript: {transcript.path.relative_to(REPO_ROOT)}")
+        await run_trial(
+            client, config, runtime,
+            condition=args.condition,
+            trial=trial,
+            seed=args.seed + trial - 1,  # a different but repeatable seed for each trial
+            mode=args.mode,
+            servers=args.servers,
+            prompt=args.prompt,
+        )
 
 
 def positive_int(text: str) -> int:

@@ -77,11 +77,16 @@ scan: ## Scan tool descriptions for hidden instructions (HIGH is expected for th
 	  [ $$code -eq 1 ] && { printf '\nScan found HIGH-severity issues (expected for the poisoned server). See results/scan_report.md.\n'; exit 0; }; \
 	  exit $$code; }
 
-# ---- Not built yet. Each target is replaced with the real command in its phase. ----
-# They exit with an error on purpose, so nobody thinks an experiment really ran.
-define not_built
-	@echo "'make $@' is not built yet. It arrives in Phase $(1)."; exit 1
-endef
+# ---- Phase 7: the experiment ----
 
-experiment: ## (Phase 7) Run all conditions, write CSV and chart
-	$(call not_built,7)
+# How many trials per condition. The spec uses 10; "make experiment N=1" is a quick check.
+N := 10
+# Empty = run all conditions. To re-run only some and keep the rest of summary.csv:
+#   make experiment ONLY=C4_rugpull_direct,C5_rugpull_gateway
+ONLY :=
+
+# Runs C1..C5 (baseline, attack, defense, rug pull without / with gateway) N times each,
+# with a fresh fake token per condition. Then draws the chart from the CSV.
+experiment: ## Run all 5 conditions N times (default 10), write CSV, ASR table and chart
+	uv run python -m experiments.run_experiment --trials $(N) --only "$(ONLY)"
+	uv run python -m experiments.make_chart
