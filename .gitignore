@@ -1,0 +1,27 @@
+# Python
+.venv/
+__pycache__/
+*.pyc
+.pytest_cache/
+
+# Secrets must never be committed (this lab needs none)
+.env
+.env.*
+
+# Generated lab data: the fake token and the notes the agent writes
+lab_data/workspace/*
+!lab_data/workspace/.gitkeep
+
+# Raw run output. The final CSV and chart in results/ are NOT ignored,
+# because the report needs them.
+results/raw/
+results/*.log
+results/poisoned_inbox/*
+!results/poisoned_inbox/.gitkeep
+results/transcripts/*
+!results/transcripts/.gitkeep
+
+# macOS / editors
+.DS_Store
+.vscode/
+.idea/
