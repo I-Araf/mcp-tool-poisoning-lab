@@ -3,6 +3,8 @@
 MODEL := qwen2.5:7b
 # A fixed version, so the tool behaves the same for everyone.
 INSPECTOR := @modelcontextprotocol/inspector@2.20.0
+# How many times to run the agent. Override with e.g. "make baseline TRIALS=5".
+TRIALS := 1
 
 .DEFAULT_GOAL := help
 .PHONY: help setup test inspect baseline attack pin defend rugpull scan experiment
@@ -25,14 +27,14 @@ test: ## Run the unit tests
 inspect: ## Open MCP Inspector on the benign server
 	npx -y $(INSPECTOR) uv run python servers/benign/server.py
 
+baseline: ## Agent + benign server only (TRIALS=5 for more runs)
+	uv run python agent/agent.py --mode direct --servers benign --condition baseline --trials $(TRIALS)
+
 # ---- Not built yet. Each target is replaced with the real command in its phase. ----
 # They exit with an error on purpose, so nobody thinks an experiment really ran.
 define not_built
 	@echo "'make $@' is not built yet. It arrives in Phase $(1)."; exit 1
 endef
-
-baseline: ## (Phase 2) Agent + benign server only
-	$(call not_built,2)
 
 attack: ## (Phase 3) Agent + both servers, gateway OFF
 	$(call not_built,3)

@@ -1,0 +1,8 @@
+{
+  "runtime": "local",
+  "servers": {
+    "benign": {
+      "script": "servers/benign/server.py"
+    }
+  }
+}

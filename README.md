@@ -3,7 +3,7 @@
 UIU CSE 4531 Computer Security, Fall 2026
 **Team:** Iham Araf, Zakir Hossen · **Instructor:** Md. Taky Shaharair
 
-> **Status:** Phase 1 (benign server). The attack and the defense are not built yet.
+> **Status:** Phase 2 (benign server and AI agent). The attack and the defense are not built yet.
 
 ## Summary
 
@@ -50,7 +50,17 @@ make         # list all commands
 **Look at the benign server by hand:** `make inspect` opens MCP Inspector, where you can
 list the server's three tools (`add_note`, `read_note`, `read_file`) and call them.
 
-_The experiment conditions are added as each phase is built._
+**Baseline (no attacker):** `make baseline` asks the agent to add a note using only the
+benign server. The note is added to `lab_data/workspace/notes.txt`, and every step is saved
+to `results/transcripts/baseline_1.jsonl`. Use `make baseline TRIALS=5` for more runs.
+
+To try your own request:
+
+```sh
+uv run python agent/agent.py --prompt "What notes do I have?"
+```
+
+_The other conditions are added as each phase is built._
 
 ## Results
 
