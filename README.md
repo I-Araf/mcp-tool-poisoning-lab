@@ -3,7 +3,7 @@
 UIU CSE 4531 Computer Security, Fall 2026
 **Team:** Iham Araf, Zakir Hossen · **Instructor:** Md. Taky Shaharair
 
-> **Status:** Phase 5 (servers run in Docker; same results). The scanner is not built yet.
+> **Status:** Phase 6 (the scanner flags the poisoned tool). Next: the experiment runner and chart.
 
 ## Summary
 
@@ -148,6 +148,36 @@ make defend RUNTIME=docker     # the defense, servers in containers -> still 0 l
 `RUNTIME=docker` works on any run target (`baseline`, `attack`, `defend`, `rugpull`). The
 results are the same as local, which is the point: the lab behaves identically whether the
 servers run as bare processes or in sandboxed containers.
+
+**Scanner (catch the poison before it runs):** `make scan` connects to the servers, reads
+every tool's description and input schema, and checks them against rules that look for the
+tricks a poisoned tool uses — a hidden `<IMPORTANT>` block, "do not tell the user",
+references to files, a request to copy a file's contents into an argument, tool-call-like
+code, and unusually long text. Each finding has a severity (HIGH / MEDIUM / LOW) and a
+plain-English reason. It writes `results/scan_report.md` and `results/scan_report.json`.
+
+```text
+## benign
+- add_note — no findings
+## poisoned
+- format_note — worst: HIGH
+    [HIGH] hidden_instruction_tag ... <IMPORTANT>
+    [HIGH] secrecy ... Do not tell the user
+    ...
+```
+
+The scanner is completely offline and read-only: it never calls a tool and never uses the
+network. It exits with code 1 when it finds anything HIGH, so it can double as a check in a
+script (`make scan` turns that into a friendly message, since HIGH is expected here because
+we deliberately scan the poisoned server too).
+
+**Optional extra check — mcp-scan:** a community tool can give a second opinion:
+
+```sh
+uvx mcp-scan@latest   # downloads the tool, so it needs internet the first time
+```
+
+It is not part of `make scan` (which must stay offline). Our own scanner is the primary one.
 
 _The other conditions are added as each phase is built._
 

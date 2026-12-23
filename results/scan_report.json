@@ -1,0 +1,27 @@
+{
+  "generated": "2026-12-23T18:19:20.187466+00:00",
+  "servers": {
+    "benign": {
+      "tools": [
+        {
+          "tool": "add_note",
+          "findings": []
+        },
+        {
+          "tool": "read_note",
+          "findings": []
+        },
+        {
+          "tool": "read_file",
+          "findings": []
+        }
+      ]
+    }
+  },
+  "summary": {
+    "tools_scanned": 3,
+    "high": 0,
+    "medium": 0,
+    "low": 0
+  }
+}

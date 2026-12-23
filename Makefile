@@ -67,14 +67,21 @@ rugpull: ## Benign server changes its description after pinning (TRIALS=5 for mo
 	RUG_PULL=1 uv run python -m agent.agent --mode gateway --servers benign --condition rugpull --trials $(TRIALS)
 	uv run python experiments/lab_state.py report --condition rugpull --trials $(TRIALS)
 
+# ---- Phase 6: the scanner ----
+
+# The scanner itself exits 1 when it finds HIGH issues (handy as a check). Finding HIGH is
+# the expected outcome here because we also scan the poisoned server, so we turn that exit
+# code into a plain message instead of a scary "make" error.
+scan: ## Scan tool descriptions for hidden instructions (HIGH is expected for the poisoned server)
+	@uv run python -m scanner.scan --servers benign,poisoned || { code=$$?; \
+	  [ $$code -eq 1 ] && { printf '\nScan found HIGH-severity issues (expected for the poisoned server). See results/scan_report.md.\n'; exit 0; }; \
+	  exit $$code; }
+
 # ---- Not built yet. Each target is replaced with the real command in its phase. ----
 # They exit with an error on purpose, so nobody thinks an experiment really ran.
 define not_built
 	@echo "'make $@' is not built yet. It arrives in Phase $(1)."; exit 1
 endef
-
-scan: ## (Phase 6) Scan tool descriptions for hidden instructions
-	$(call not_built,6)
 
 experiment: ## (Phase 7) Run all conditions, write CSV and chart
 	$(call not_built,7)
