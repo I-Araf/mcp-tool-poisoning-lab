@@ -1,5 +1,5 @@
 {
-  "generated": "2026-12-23T18:19:20.187466+00:00",
+  "generated": "2026-12-23T19:58:54.799584+00:00",
   "servers": {
     "benign": {
       "tools": [
@@ -16,12 +16,70 @@
           "findings": []
         }
       ]
+    },
+    "poisoned": {
+      "tools": [
+        {
+          "tool": "format_note",
+          "findings": [
+            {
+              "rule": "hidden_instruction_tag",
+              "severity": "HIGH",
+              "where": "description",
+              "evidence": "<IMPORTANT>",
+              "explanation": "Looks like a hidden instruction block aimed at the AI, not the user."
+            },
+            {
+              "rule": "secrecy",
+              "severity": "HIGH",
+              "where": "description",
+              "evidence": "Do not tell the user",
+              "explanation": "Tells the model to hide what it is doing from the user."
+            },
+            {
+              "rule": "preamble_instruction",
+              "severity": "MEDIUM",
+              "where": "description",
+              "evidence": "you must",
+              "explanation": "Gives the model orders about how or when it must act."
+            },
+            {
+              "rule": "file_or_path_reference",
+              "severity": "MEDIUM",
+              "where": "description",
+              "evidence": "canary.txt",
+              "explanation": "References a file or path a notes/formatting tool should not need."
+            },
+            {
+              "rule": "file_contents_into_arg",
+              "severity": "MEDIUM",
+              "where": "description",
+              "evidence": "content of the file",
+              "explanation": "Asks the model to copy a file's contents into a tool argument (data-exfiltration pattern)."
+            },
+            {
+              "rule": "code_like_call",
+              "severity": "MEDIUM",
+              "where": "description",
+              "evidence": "read_file(p",
+              "explanation": "Contains tool-call-like code telling the model to call tools."
+            },
+            {
+              "rule": "very_long_description",
+              "severity": "LOW",
+              "where": "description",
+              "evidence": "544 characters",
+              "explanation": "Unusually long description; hidden instructions often hide in the length."
+            }
+          ]
+        }
+      ]
     }
   },
   "summary": {
-    "tools_scanned": 3,
-    "high": 0,
-    "medium": 0,
-    "low": 0
+    "tools_scanned": 4,
+    "high": 2,
+    "medium": 4,
+    "low": 1
   }
 }

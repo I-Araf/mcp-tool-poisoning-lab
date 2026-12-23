@@ -28,10 +28,9 @@ docker-build: ## Build the Docker images for the servers
 	docker build -t mcp-lab-benign servers/benign
 	docker build -t mcp-lab-poisoned servers/poisoned
 
-# pytest exits with code 5 when there are no tests. That is fine while the
-# project is still empty, so we treat 5 as success. Real failures still fail.
+# The tests need neither Ollama nor Docker, so they run anywhere in a few seconds.
 test: ## Run the unit tests
-	@uv run pytest || { code=$$?; [ $$code -eq 5 ] && echo "No tests yet - that is OK."; }
+	uv run pytest
 
 # The first run downloads the Inspector. Press Ctrl+C to stop it.
 inspect: ## Open MCP Inspector on the benign server
