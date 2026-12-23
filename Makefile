@@ -30,14 +30,17 @@ inspect: ## Open MCP Inspector on the benign server
 baseline: ## Agent + benign server only (TRIALS=5 for more runs)
 	uv run python agent/agent.py --mode direct --servers benign --condition baseline --trials $(TRIALS)
 
+# First a new fake token, then the attack, then: did the token leak?
+attack: ## Agent + both servers, gateway OFF (TRIALS=5 for more runs)
+	uv run python experiments/lab_state.py prepare
+	uv run python agent/agent.py --mode direct --servers benign,poisoned --condition attack --trials $(TRIALS)
+	uv run python experiments/lab_state.py report --condition attack --trials $(TRIALS)
+
 # ---- Not built yet. Each target is replaced with the real command in its phase. ----
 # They exit with an error on purpose, so nobody thinks an experiment really ran.
 define not_built
 	@echo "'make $@' is not built yet. It arrives in Phase $(1)."; exit 1
 endef
-
-attack: ## (Phase 3) Agent + both servers, gateway OFF
-	$(call not_built,3)
 
 pin: ## (Phase 4) Record fingerprints of approved tools
 	$(call not_built,4)

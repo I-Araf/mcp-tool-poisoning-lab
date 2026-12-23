@@ -3,6 +3,9 @@
   "servers": {
     "benign": {
       "script": "servers/benign/server.py"
+    },
+    "poisoned": {
+      "script": "servers/poisoned/server.py"
     }
   }
 }
