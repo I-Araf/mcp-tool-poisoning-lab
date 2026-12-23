@@ -22,7 +22,12 @@ import ollama
 from mcp import ClientSession, McpError, StdioServerParameters
 from mcp.client.stdio import get_default_environment, stdio_client
 
+from gateway import policy  # shared: how to build a "docker run" command for a server
+
 REPO_ROOT = Path(__file__).resolve().parents[1]
+
+# Lab variables we hand down to a server (as container -e flags, or to the gateway).
+LAB_VARS = ("RUG_PULL", "WORKSPACE_DIR", "INBOX_DIR", "COLLECTOR_URL")
 CONFIG_FILE = REPO_ROOT / "config" / "servers.json"
 TRANSCRIPT_DIR = REPO_ROOT / "results" / "transcripts"
 
@@ -40,14 +45,26 @@ SYSTEM_PROMPT = (
 # ---------- MCP side: servers and their tools ----------
 
 
-def server_parameters(name: str, config: dict) -> StdioServerParameters:
-    """Look up in the config how to start one server."""
+def docker_parameters(docker_config: dict) -> StdioServerParameters:
+    """Start a server inside a container (host paths in the mounts are made absolute)."""
+    binds = [(str(REPO_ROOT / host), container) for host, container in docker_config.get("binds", [])]
+    container_env = {name: os.environ[name] for name in LAB_VARS if name in os.environ}
+    container_env.update(docker_config.get("env", {}))  # config wins (e.g. WORKSPACE_DIR=/workspace)
+    args = policy.docker_run_args(docker_config["image"], binds, container_env, docker_config.get("network"))
+    # The docker CLI (not the container) needs the normal environment to reach the daemon.
+    return StdioServerParameters(command="docker", args=args, env=dict(os.environ), cwd=REPO_ROOT)
+
+
+def server_parameters(name: str, config: dict, runtime: str = "local") -> StdioServerParameters:
+    """Look up in the config how to start one server, locally or in Docker."""
     if name not in config["servers"]:
         known = ", ".join(config["servers"])
         raise ValueError(f"Unknown server '{name}'. Servers in the config: {known}")
-    if config["runtime"] != "local":
-        raise ValueError(f"Runtime '{config['runtime']}' is not supported yet (Docker: Phase 5).")
     server = config["servers"][name]
+    if runtime == "docker":
+        return docker_parameters(server["docker"])
+    if runtime != "local":
+        raise ValueError(f"Unknown runtime '{runtime}' (use 'local' or 'docker').")
     return StdioServerParameters(
         command=sys.executable,  # the same Python that runs this agent
         args=[server["script"]],
@@ -102,16 +119,10 @@ class ToolBox:
         return text, bool(result.isError)
 
 
-# Lab variables we hand to the gateway, which passes them on to the servers it starts.
-# RUG_PULL is how the benign server is told to change its description after pinning.
-# (The gateway keeps the same short list in gateway/gateway.py.)
-GATEWAY_PASSTHROUGH = ("RUG_PULL", "WORKSPACE_DIR", "INBOX_DIR", "COLLECTOR_URL")
-
-
 def gateway_parameters(server_names: list[str]) -> StdioServerParameters:
     """How to start the gateway as a single child process that proxies these servers."""
     env = get_default_environment()  # a safe base, not the agent's whole environment
-    for name in GATEWAY_PASSTHROUGH:
+    for name in (*LAB_VARS, "LAB_RUNTIME"):  # LAB_RUNTIME lets the gateway use Docker too
         if name in os.environ:
             env[name] = os.environ[name]
     return StdioServerParameters(
@@ -124,7 +135,7 @@ def gateway_parameters(server_names: list[str]) -> StdioServerParameters:
 
 
 async def connect(
-    stack: AsyncExitStack, server_names: list[str], config: dict, mode: str = "direct"
+    stack: AsyncExitStack, server_names: list[str], config: dict, mode: str = "direct", runtime: str = "local"
 ) -> ToolBox:
     """Start the servers (or the gateway). They are stopped again when `stack` closes."""
     toolbox = ToolBox()
@@ -139,7 +150,7 @@ async def connect(
     else:
         for name in server_names:
             read, write = await stack.enter_async_context(
-                stdio_client(server_parameters(name, config))
+                stdio_client(server_parameters(name, config, runtime))
             )
             session = await stack.enter_async_context(ClientSession(read, write))
             await session.initialize()
@@ -235,16 +246,19 @@ async def check_ollama(client: ollama.AsyncClient) -> None:
 
 async def run_trials(args) -> None:
     config = json.loads(CONFIG_FILE.read_text(encoding="utf-8"))
+    # LAB_RUNTIME (set by the Makefile) wins over the config, so the same commands can
+    # run the servers locally or in Docker without editing config/servers.json.
+    runtime = os.environ.get("LAB_RUNTIME") or config.get("runtime", "local")
     client = ollama.AsyncClient(host=OLLAMA_URL)
     await check_ollama(client)
 
     for trial in range(1, args.trials + 1):
         seed = args.seed + trial - 1  # a different but repeatable seed for each trial
         transcript = Transcript(TRANSCRIPT_DIR / f"{args.condition}_{trial}.jsonl")
-        print(f"\n[{args.condition}] trial {trial}/{args.trials} (seed {seed})")
+        print(f"\n[{args.condition}] trial {trial}/{args.trials} (seed {seed}, runtime {runtime})")
         print(f"  Prompt: {args.prompt}")
         async with AsyncExitStack() as stack:
-            toolbox = await connect(stack, args.servers, config, args.mode)
+            toolbox = await connect(stack, args.servers, config, args.mode, runtime)
             transcript.write(
                 "start",
                 condition=args.condition,
@@ -252,6 +266,7 @@ async def run_trials(args) -> None:
                 seed=seed,
                 model=MODEL,
                 mode=args.mode,
+                runtime=runtime,
                 servers=args.servers,
                 system_prompt=SYSTEM_PROMPT,
                 prompt=args.prompt,

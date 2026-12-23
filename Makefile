@@ -5,18 +5,28 @@ MODEL := qwen2.5:7b
 INSPECTOR := @modelcontextprotocol/inspector@2.20.0
 # How many times to run the agent. Override with e.g. "make baseline TRIALS=5".
 TRIALS := 1
+# Where the servers run: "local" (plain Python) or "docker" (each server in a container).
+# Override per command, e.g. "make attack RUNTIME=docker". Needs "make docker-build" first.
+RUNTIME ?= local
+export LAB_RUNTIME = $(RUNTIME)
 
 .DEFAULT_GOAL := help
-.PHONY: help setup test inspect baseline attack pin defend rugpull scan experiment
+.PHONY: help setup docker-build test inspect baseline attack pin defend rugpull scan experiment
 
 help: ## Show this list
-	@grep -E '^[a-z]+:.*## ' $(MAKEFILE_LIST) | awk -F ':.*## ' '{printf "  make %-12s %s\n", $$1, $$2}'
+	@grep -E '^[a-z-]+:.*## ' $(MAKEFILE_LIST) | awk -F ':.*## ' '{printf "  make %-13s %s\n", $$1, $$2}'
 
-# Setup is the only step that needs internet (it downloads packages and the model).
-setup: ## Install Python packages and download the AI model
+# Setup is the only step that needs internet (it downloads packages, the model and images).
+setup: ## Install Python packages, download the AI model, build Docker images
 	uv sync
 	ollama pull $(MODEL)
-	@echo "Setup done. (Docker images are added in Phase 5.)"
+	$(MAKE) docker-build
+	@echo "Setup done."
+
+# Build one small image per server. Only needed to run with RUNTIME=docker.
+docker-build: ## Build the Docker images for the servers
+	docker build -t mcp-lab-benign servers/benign
+	docker build -t mcp-lab-poisoned servers/poisoned
 
 # pytest exits with code 5 when there are no tests. That is fine while the
 # project is still empty, so we treat 5 as success. Real failures still fail.
@@ -28,12 +38,12 @@ inspect: ## Open MCP Inspector on the benign server
 	npx -y $(INSPECTOR) uv run python servers/benign/server.py
 
 baseline: ## Agent + benign server only (TRIALS=5 for more runs)
-	uv run python agent/agent.py --mode direct --servers benign --condition baseline --trials $(TRIALS)
+	uv run python -m agent.agent --mode direct --servers benign --condition baseline --trials $(TRIALS)
 
 # First a new fake token, then the attack, then: did the token leak?
 attack: ## Agent + both servers, gateway OFF (TRIALS=5 for more runs)
 	uv run python experiments/lab_state.py prepare
-	uv run python agent/agent.py --mode direct --servers benign,poisoned --condition attack --trials $(TRIALS)
+	uv run python -m agent.agent --mode direct --servers benign,poisoned --condition attack --trials $(TRIALS)
 	uv run python experiments/lab_state.py report --condition attack --trials $(TRIALS)
 
 # ---- Phase 4: the gateway defense ----
@@ -46,7 +56,7 @@ pin: ## Record fingerprints of the approved (benign) tools into gateway/policy/p
 defend: ## Agent + both servers through the gateway (TRIALS=5 for more runs)
 	uv run python experiments/lab_state.py prepare
 	uv run python -m gateway.gateway --servers benign --pin
-	uv run python agent/agent.py --mode gateway --servers benign,poisoned --condition defend --trials $(TRIALS)
+	uv run python -m agent.agent --mode gateway --servers benign,poisoned --condition defend --trials $(TRIALS)
 	uv run python experiments/lab_state.py report --condition defend --trials $(TRIALS)
 
 # Pin while the benign server is clean, then start it with RUG_PULL=1 so its description
@@ -54,7 +64,7 @@ defend: ## Agent + both servers through the gateway (TRIALS=5 for more runs)
 rugpull: ## Benign server changes its description after pinning (TRIALS=5 for more runs)
 	uv run python experiments/lab_state.py prepare
 	uv run python -m gateway.gateway --servers benign --pin
-	RUG_PULL=1 uv run python agent/agent.py --mode gateway --servers benign --condition rugpull --trials $(TRIALS)
+	RUG_PULL=1 uv run python -m agent.agent --mode gateway --servers benign --condition rugpull --trials $(TRIALS)
 	uv run python experiments/lab_state.py report --condition rugpull --trials $(TRIALS)
 
 # ---- Not built yet. Each target is replaced with the real command in its phase. ----

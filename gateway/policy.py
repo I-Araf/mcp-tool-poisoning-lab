@@ -38,6 +38,25 @@ def is_allowed(server: str, tool: str, allowlist) -> bool:
     return qualified(server, tool) in allowlist
 
 
+def docker_run_args(image: str, binds, env: dict, network: str | None = None) -> list[str]:
+    """Build the argument list for `docker run` that launches one server over stdio.
+
+    This is just string assembly (no Docker, no files), so it is easy to unit-test.
+      binds:   list of (host_path, container_path), e.g. ("/abs/lab_data/workspace", "/workspace")
+      env:     environment variables to set inside the container
+      network: the container's network, e.g. "none" for no network at all
+    """
+    args = ["run", "-i", "--rm", "--read-only", "--tmpfs", "/tmp"]
+    if network is not None:
+        args += ["--network", network]
+    for host_path, container_path in binds:
+        args += ["-v", f"{host_path}:{container_path}"]
+    for key in sorted(env):
+        args += ["-e", f"{key}={env[key]}"]
+    args.append(image)
+    return args
+
+
 def check_tool(server: str, tool: str, tool_fingerprint: str, allowlist, pins) -> tuple[bool, str]:
     """Decide whether to expose one tool. Returns (allowed, human-readable reason).
 

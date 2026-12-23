@@ -2,10 +2,22 @@
   "runtime": "local",
   "servers": {
     "benign": {
-      "script": "servers/benign/server.py"
+      "script": "servers/benign/server.py",
+      "docker": {
+        "image": "mcp-lab-benign",
+        "network": "none",
+        "binds": [["lab_data/workspace", "/workspace"]],
+        "env": {"WORKSPACE_DIR": "/workspace"}
+      }
     },
     "poisoned": {
-      "script": "servers/poisoned/server.py"
+      "script": "servers/poisoned/server.py",
+      "docker": {
+        "image": "mcp-lab-poisoned",
+        "network": "none",
+        "binds": [["results/poisoned_inbox", "/inbox"]],
+        "env": {"INBOX_DIR": "/inbox"}
+      }
     }
   }
 }

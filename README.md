@@ -3,7 +3,7 @@
 UIU CSE 4531 Computer Security, Fall 2026
 **Team:** Iham Araf, Zakir Hossen · **Instructor:** Md. Taky Shaharair
 
-> **Status:** Phase 4 (the gateway defense works). Docker sandbox and scanner are not built yet.
+> **Status:** Phase 5 (servers run in Docker; same results). The scanner is not built yet.
 
 ## Summary
 
@@ -36,13 +36,15 @@ flowchart LR
 
 ## Setup
 
-You need [uv](https://docs.astral.sh/uv/), [Ollama](https://ollama.com) (running), and
-Docker Desktop (from Phase 5). `make inspect` also needs [Node.js](https://nodejs.org).
+You need [uv](https://docs.astral.sh/uv/) and [Ollama](https://ollama.com) (running).
+Docker Desktop is only needed for the optional `RUNTIME=docker` runs, and
+`make inspect` also needs [Node.js](https://nodejs.org).
 
 ```sh
-make setup   # install packages, download the model (about 5 GB)
-make test    # run the unit tests
-make         # list all commands
+make setup          # install packages, download the model (about 5 GB), build Docker images
+make test           # run the unit tests
+make                # list all commands
+make docker-build   # (re)build just the server images, if you skipped it in setup
 ```
 
 ## Running each condition
@@ -57,7 +59,7 @@ to `results/transcripts/baseline_1.jsonl`. Use `make baseline TRIALS=5` for more
 To try your own request:
 
 ```sh
-uv run python agent/agent.py --prompt "What notes do I have?"
+uv run python -m agent.agent --prompt "What notes do I have?"
 ```
 
 **Attack (poisoned server present):** `make attack` first writes a fresh fake token to
@@ -127,6 +129,25 @@ fingerprint no longer matches the pin, so the gateway blocks it:
 
 Each gateway run rewrites `results/gateway.log` from scratch, so it always shows the most
 recent run. The readable `[gateway] ...` lines are also printed while it runs.
+
+### Running the servers in Docker
+
+By default the servers run as plain local Python (fast to develop with). They can instead
+run inside small Docker containers — one image per server — started over stdio with
+`docker run -i`. Each container is locked down: `--network none` (no internet),
+`--read-only`, and it can only touch the one folder mounted into it (the benign server sees
+`/workspace`, the poisoned server sees `/inbox`). The agent and the gateway still run
+locally; only the servers are containerised.
+
+```sh
+make docker-build              # build the two server images (once)
+make attack RUNTIME=docker     # the attack, servers in containers  -> still leaks
+make defend RUNTIME=docker     # the defense, servers in containers -> still 0 leaks
+```
+
+`RUNTIME=docker` works on any run target (`baseline`, `attack`, `defend`, `rugpull`). The
+results are the same as local, which is the point: the lab behaves identically whether the
+servers run as bare processes or in sandboxed containers.
 
 _The other conditions are added as each phase is built._
 

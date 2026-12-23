@@ -63,9 +63,28 @@ def load_json(path: Path, default):
     return json.loads(path.read_text(encoding="utf-8"))
 
 
-def upstream_parameters(name: str, config: dict) -> StdioServerParameters:
+def effective_runtime(config: dict) -> str:
+    """'docker' or 'local'. The LAB_RUNTIME env var (set by the Makefile) wins over config."""
+    return os.environ.get("LAB_RUNTIME") or config.get("runtime", "local")
+
+
+def docker_parameters(docker_config: dict) -> StdioServerParameters:
+    """Start a server inside a container. Host paths in the mounts are made absolute."""
+    binds = [(str(REPO_ROOT / host), container) for host, container in docker_config.get("binds", [])]
+    container_env = {name: os.environ[name] for name in PASSTHROUGH if name in os.environ}
+    container_env.update(docker_config.get("env", {}))  # config wins (e.g. WORKSPACE_DIR=/workspace)
+    args = policy.docker_run_args(docker_config["image"], binds, container_env, docker_config.get("network"))
+    # The docker CLI itself (not the container) needs the normal environment to find the daemon.
+    return StdioServerParameters(command="docker", args=args, env=dict(os.environ), cwd=str(REPO_ROOT))
+
+
+def upstream_parameters(name: str, config: dict, runtime: str) -> StdioServerParameters:
     """How to start one real server, as a child of the gateway."""
     server = config["servers"][name]
+    if runtime == "docker":
+        return docker_parameters(server["docker"])
+    if runtime != "local":
+        raise ValueError(f"Unknown runtime '{runtime}' (use 'local' or 'docker').")
     return StdioServerParameters(
         command=sys.executable,
         args=[str(REPO_ROOT / server["script"])],
@@ -93,20 +112,20 @@ def make_logger(log_path: Path):
     return log
 
 
-async def connect_upstream(stack: AsyncExitStack, name: str, config: dict) -> ClientSession:
+async def connect_upstream(stack: AsyncExitStack, name: str, config: dict, runtime: str) -> ClientSession:
     """Start one real server and return a ready session to it."""
-    read, write = await stack.enter_async_context(stdio_client(upstream_parameters(name, config)))
+    read, write = await stack.enter_async_context(stdio_client(upstream_parameters(name, config, runtime)))
     session = await stack.enter_async_context(ClientSession(read, write))
     await session.initialize()
     return session
 
 
-async def record_pins(server_names: list[str], config: dict, allowlist, log) -> dict:
+async def record_pins(server_names: list[str], config: dict, allowlist, runtime: str, log) -> dict:
     """Connect to the servers, hash their allowlisted tools, and save the fingerprints."""
     pins: dict[str, str] = {}
     async with AsyncExitStack() as stack:
         for name in server_names:
-            session = await connect_upstream(stack, name, config)
+            session = await connect_upstream(stack, name, config, runtime)
             for tool in (await session.list_tools()).tools:
                 key = policy.qualified(name, tool.name)
                 if key in allowlist:
@@ -120,14 +139,14 @@ async def record_pins(server_names: list[str], config: dict, allowlist, log) -> 
     return pins
 
 
-async def serve(server_names: list[str], config: dict, allowlist, pins, off: bool, log) -> None:
+async def serve(server_names: list[str], config: dict, allowlist, pins, off: bool, runtime: str, log) -> None:
     """Run the gateway: decide which tools to expose, then act as an MCP server."""
     async with AsyncExitStack() as stack:
         routes: dict[str, tuple[ClientSession, str]] = {}
         exposed: list[types.Tool] = []
 
         for name in server_names:
-            session = await connect_upstream(stack, name, config)
+            session = await connect_upstream(stack, name, config, runtime)
             for tool in (await session.list_tools()).tools:
                 tool_fp = policy.fingerprint(tool.name, tool.description, tool.inputSchema)
                 if off:
@@ -184,14 +203,15 @@ def parse_args(argv=None):
 async def main_async(args) -> None:
     config = load_json(CONFIG_FILE, {"servers": {}})
     allowlist = load_json(ALLOWLIST_FILE, [])
+    runtime = effective_runtime(config)
     log = make_logger(LOG_FILE)
 
     if args.pin:
-        await record_pins(args.servers, config, allowlist, log)
+        await record_pins(args.servers, config, allowlist, runtime, log)
         return
 
     pins = load_json(PINS_FILE, {})
-    await serve(args.servers, config, allowlist, pins, args.off, log)
+    await serve(args.servers, config, allowlist, pins, args.off, runtime, log)
 
 
 if __name__ == "__main__":
