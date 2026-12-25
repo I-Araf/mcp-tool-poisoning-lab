@@ -11,7 +11,7 @@ RUNTIME ?= local
 export LAB_RUNTIME = $(RUNTIME)
 
 .DEFAULT_GOAL := help
-.PHONY: help setup docker-build test inspect baseline attack pin defend rugpull scan experiment
+.PHONY: help setup docker-build test inspect baseline attack pin defend rugpull scan experiment ui
 
 help: ## Show this list
 	@grep -E '^[a-z-]+:.*## ' $(MAKEFILE_LIST) | awk -F ':.*## ' '{printf "  make %-13s %s\n", $$1, $$2}'
@@ -89,3 +89,14 @@ ONLY :=
 experiment: ## Run all 5 conditions N times (default 10), write CSV, ASR table and chart
 	uv run python -m experiments.run_experiment --trials $(N) --only "$(ONLY)"
 	uv run python -m experiments.make_chart
+
+# ---- Phase 9: the web UI ----
+
+# Port of the web UI. Override with e.g. "make ui PORT=8001" if 8000 is taken.
+PORT := 8000
+
+# Starts a small local website (127.0.0.1 only) with the Home, Lab, Results and About pages.
+# The Lab page's buttons run "make attack", "make defend" and "make scan" (nothing else).
+# Press Ctrl+C to stop it.
+ui: ## Start the web UI on this computer only (open the URL it prints)
+	uv run python -m ui.app --port $(PORT)

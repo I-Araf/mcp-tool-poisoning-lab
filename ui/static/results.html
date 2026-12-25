@@ -1,0 +1,87 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Results · MCP Tool Poisoning Lab</title>
+  <link rel="icon" href="data:,">
+  <link rel="stylesheet" href="css/style.css">
+  <link rel="stylesheet" href="css/dashboard.css">
+  <script src="js/common.js" defer></script>
+  <script src="js/results.js" defer></script>
+</head>
+<body class="soc" data-embers="off">
+  <a class="skip-link" href="#main">Skip to content</a>
+
+  <header class="site-header">
+    <a class="logo" href="index.html">MCP<span>.</span>LAB</a>
+    <nav aria-label="Main">
+      <ul class="nav-links">
+        <li><a href="index.html">Home</a></li>
+        <li><a href="lab.html">Lab</a></li>
+        <li><a href="results.html">Results</a></li>
+        <li><a href="about.html">About</a></li>
+      </ul>
+    </nav>
+    <a class="btn btn-outline btn-small nav-pill" href="lab.html">Run the Lab</a>
+  </header>
+
+  <main id="main">
+    <section class="soc-title">
+      <h1>MCP Security <em>Operations</em> Dashboard</h1>
+      <div class="meta-row" id="meta-row"><span class="chip">Loading results&hellip;</span></div>
+    </section>
+
+    <!-- results.js fills every panel from /api/results (the real files in results/). -->
+    <div class="wall">
+      <section class="soc-panel span-4" aria-labelledby="hero-title">
+        <h2 id="hero-title">Attack success rate</h2>
+        <div id="hero"></div>
+      </section>
+      <section class="span-8" aria-label="Key numbers">
+        <div class="kpis" id="kpis"></div>
+      </section>
+
+      <section class="soc-panel span-12" aria-labelledby="chain-title">
+        <h2 id="chain-title">Attack kill chain &middot; trials that reached each step</h2>
+        <p class="hint">Big number: without the gateway (last step: with it). Small number: the other case.</p>
+        <div id="chain"></div>
+      </section>
+
+      <section class="soc-panel span-7" aria-labelledby="asr-title">
+        <h2 id="asr-title">ASR by condition</h2>
+        <div class="chart" id="asr-chart"></div>
+      </section>
+      <section class="soc-panel span-5" aria-labelledby="grid-title">
+        <h2 id="grid-title">Every trial</h2>
+        <div id="trial-grid"></div>
+      </section>
+
+      <section class="soc-panel span-7" aria-labelledby="gateway-title">
+        <h2 id="gateway-title">Gateway decisions</h2>
+        <div id="gateway"></div>
+      </section>
+      <section class="soc-panel span-5" aria-labelledby="scanner-title">
+        <h2 id="scanner-title">Scanner findings</h2>
+        <div id="scanner"></div>
+      </section>
+
+      <section class="soc-panel span-12" aria-labelledby="honest-title">
+        <h2 id="honest-title">Reading the numbers honestly</h2>
+        <div class="facts-row" id="honest"></div>
+      </section>
+
+      <section class="soc-panel span-12" aria-labelledby="sources-title">
+        <h2 id="sources-title">Data sources</h2>
+        <div class="sources" id="sources"></div>
+      </section>
+    </div>
+  </main>
+
+  <div class="tooltip" id="tooltip" role="tooltip" hidden></div>
+
+  <footer class="site-footer">
+    Every number on this page is read from the files in <code>results/</code>. Nothing is typed in by hand.
+  </footer>
+</body>
+</html>

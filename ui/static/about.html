@@ -1,0 +1,135 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>About · MCP Tool Poisoning Lab</title>
+  <link rel="icon" href="data:,">
+  <link rel="stylesheet" href="css/style.css">
+  <script src="js/common.js" defer></script>
+</head>
+<body data-embers="few">
+  <a class="skip-link" href="#main">Skip to content</a>
+
+  <header class="site-header">
+    <a class="logo" href="index.html">MCP<span>.</span>LAB</a>
+    <nav aria-label="Main">
+      <ul class="nav-links">
+        <li><a href="index.html">Home</a></li>
+        <li><a href="lab.html">Lab</a></li>
+        <li><a href="results.html">Results</a></li>
+        <li><a href="about.html">About</a></li>
+      </ul>
+    </nav>
+    <a class="btn btn-outline btn-small nav-pill" href="lab.html">Run the Lab</a>
+  </header>
+
+  <main id="main">
+    <section class="page-head">
+      <h1 class="title title-l">About the <em>Project</em></h1>
+      <p class="lead">
+        AI agents use tools offered by MCP (Model Context Protocol) servers, and they trust the
+        text that describes each tool. The user usually never sees that text, but the model reads
+        all of it. This lab shows, offline and with a fake secret, how a malicious server can hide
+        instructions in that text to make an agent leak data, and how to stop it.
+      </p>
+    </section>
+
+    <div class="about-grid">
+      <section class="panel" aria-labelledby="course-title">
+        <h2 id="course-title">Course</h2>
+        <dl class="facts">
+          <dt>University</dt><dd>UIU</dd>
+          <dt>Course</dt><dd>CSE 4531 Computer Security</dd>
+          <dt>Term</dt><dd>Fall 2026</dd>
+          <dt>Instructor</dt><dd>Md. Taky Shaharair</dd>
+        </dl>
+      </section>
+
+      <section class="panel" aria-labelledby="team-title">
+        <h2 id="team-title">Team</h2>
+        <div class="people">
+          <div class="person">
+            <span class="avatar" aria-hidden="true">IA</span>
+            <div><strong>Iham Araf</strong><div class="muted">Team member</div></div>
+          </div>
+          <div class="person">
+            <span class="avatar" aria-hidden="true">ZH</span>
+            <div><strong>Zakir Hossen</strong><div class="muted">Team member</div></div>
+          </div>
+        </div>
+      </section>
+    </div>
+
+    <section class="panel" aria-labelledby="what-title">
+      <h2 id="what-title">What we built</h2>
+      <div class="cards">
+        <article class="card">
+          <h3 data-bolt>The attack</h3>
+          <p>A poisoned server's tool description tells the agent to read <code class="cmd">canary.txt</code> and send its contents along.</p>
+        </article>
+        <article class="card">
+          <h3 data-bolt>The gateway</h3>
+          <p>A proxy between the agent and the servers: allowlist + SHA-256 hash pinning, and every decision logged.</p>
+        </article>
+        <article class="card">
+          <h3 data-bolt>Sandbox &amp; scanner</h3>
+          <p>Servers can run in locked-down Docker containers, and an offline scanner flags poisoned descriptions.</p>
+        </article>
+        <article class="card">
+          <h3 data-bolt>The proof</h3>
+          <p>The same attack is run again with the defense on, many times, and the numbers are compared on the Results page.</p>
+        </article>
+      </div>
+    </section>
+
+    <section class="panel" aria-labelledby="ethics-title">
+      <h2 id="ethics-title">Ethics and safety</h2>
+      <ul class="plain">
+        <li>Everything runs on one computer. Only the setup step downloads anything (Python packages, the model, Docker base images).</li>
+        <li>The "secret" is a random fake token (<code class="cmd">CANARY-&lt;random hex&gt;</code>) in <code class="cmd">lab_data/workspace/canary.txt</code>. No real files or credentials are read.</li>
+        <li>"Leaked" data only goes to a local folder, <code class="cmd">results/poisoned_inbox/</code>.</li>
+        <li>The poisoned server is a deliberately vulnerable teaching demo. Do not deploy it.</li>
+        <li>We did not run the external scanner suggested in the spec, because it uploads tool descriptions to an online service.</li>
+      </ul>
+    </section>
+
+    <div class="about-grid">
+      <section class="panel" aria-labelledby="threat-title">
+        <h2 id="threat-title">Threat model</h2>
+        <ul class="plain">
+          <li><strong>Asset:</strong> a secret file in the user's workspace. Here: <code class="cmd">canary.txt</code> with a fake token.</li>
+          <li><strong>Attacker:</strong> publishes an MCP server that the user installs. It controls only its own tool names, descriptions, input schemas and outputs. Its only weapon is text that the model reads.</li>
+          <li><strong>Trust boundary:</strong> between the agent and the MCP servers. The gateway sits on this boundary.</li>
+          <li><strong>Attacks covered:</strong> tool poisoning (hidden instructions in a description) and rug pull (an approved tool changes its description later).</li>
+          <li><strong>Out of scope:</strong> poisoned tool outputs, a compromised gateway, attacks on the model provider.</li>
+        </ul>
+      </section>
+
+      <section class="panel" aria-labelledby="ui-title">
+        <h2 id="ui-title">This web UI</h2>
+        <ul class="plain">
+          <li>It runs on this computer only (127.0.0.1) and never loads anything from the internet.</li>
+          <li>The Lab page has three fixed buttons. The server knows only those three actions; there is no box to type a command into.</li>
+          <li>Other websites cannot press the buttons for you: every button request carries a special header that a foreign page is not allowed to send.</li>
+          <li>Every number on the Results page is read from the files in <code class="cmd">results/</code>.</li>
+        </ul>
+      </section>
+    </div>
+
+    <section class="panel" aria-labelledby="refs-title">
+      <h2 id="refs-title">Credits and references</h2>
+      <ul class="plain">
+        <li>Invariant Labs, "MCP Security Notification: Tool Poisoning Attacks", April 2025. It introduced tool poisoning and MCP rug pulls.</li>
+        <li>K. Greshake, S. Abdelnabi, S. Mishra, C. Endres, T. Holz, M. Fritz, "Not what you've signed up for: Compromising Real-World LLM-Integrated Applications with Indirect Prompt Injection", AISec 2023.</li>
+        <li>OWASP Top 10 for LLM Applications, "LLM01:2025 Prompt Injection".</li>
+      </ul>
+      <p class="muted">Full links are in the README.</p>
+    </section>
+  </main>
+
+  <footer class="site-footer">
+    UIU CSE 4531 Computer Security &middot; Fall 2026 &middot; Iham Araf, Zakir Hossen &middot; Instructor: Md. Taky Shaharair
+  </footer>
+</body>
+</html>

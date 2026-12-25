@@ -1,0 +1,82 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Lab · MCP Tool Poisoning Lab</title>
+  <link rel="icon" href="data:,">
+  <link rel="stylesheet" href="css/style.css">
+  <script src="js/common.js" defer></script>
+  <script src="js/lab.js" defer></script>
+</head>
+<body data-embers="few">
+  <a class="skip-link" href="#main">Skip to content</a>
+
+  <header class="site-header">
+    <a class="logo" href="index.html">MCP<span>.</span>LAB</a>
+    <nav aria-label="Main">
+      <ul class="nav-links">
+        <li><a href="index.html">Home</a></li>
+        <li><a href="lab.html">Lab</a></li>
+        <li><a href="results.html">Results</a></li>
+        <li><a href="about.html">About</a></li>
+      </ul>
+    </nav>
+    <a class="btn btn-outline btn-small nav-pill" href="results.html">Dashboard</a>
+  </header>
+
+  <main id="main">
+    <section class="page-head">
+      <h1 class="title title-l">Lab <em>Console</em></h1>
+      <p class="lead">
+        Three fixed buttons. Each one runs exactly one lab command on this computer and
+        shows you what happened. There is no text box: nothing else can be run from here.
+      </p>
+      <div class="status-row">
+        <span class="chip" id="ollama-chip"><span class="dot"></span><span>Checking Ollama&hellip;</span></span>
+        <span class="chip" id="runtime-chip">Servers run: &hellip;</span>
+      </div>
+    </section>
+
+    <!-- Filled from /api/lab/actions: the server's fixed whitelist decides what appears here. -->
+    <section class="cards three" id="actions" aria-label="Lab actions"></section>
+
+    <section class="lab-grid">
+      <div class="panel">
+        <div class="panel-head">
+          <h2>Live output</h2>
+          <span class="chip" id="job-state">Idle</span>
+        </div>
+        <pre class="terminal" id="terminal" tabindex="0" aria-label="Command output">Press a button above to start.</pre>
+      </div>
+
+      <div class="panel" aria-live="polite">
+        <div class="panel-head"><h2>Verdict</h2></div>
+        <div id="verdict"><p class="muted">No run yet. The verdict is read from the files the command writes (transcript, gateway log, scan report).</p></div>
+      </div>
+    </section>
+
+    <section class="panel reference" aria-labelledby="reference-title">
+      <div class="panel-head">
+        <h2 id="reference-title">Compare with the full experiment</h2>
+        <a class="btn btn-outline btn-small" href="results.html">Open dashboard</a>
+      </div>
+      <p class="muted">One button press is one trial, so its ASR is either 0% or 100%. The full experiment ran every condition many times:</p>
+      <div class="tiles" id="reference-tiles"><p class="muted">Loading results/summary.csv&hellip;</p></div>
+    </section>
+
+    <section class="panel safety" aria-labelledby="safety-title">
+      <h2 id="safety-title">What these buttons can (and cannot) do</h2>
+      <ul>
+        <li>Each button runs one fixed command (<code class="cmd">make attack</code>, <code class="cmd">make defend</code> or <code class="cmd">make scan</code>), exactly as if you typed it in the terminal. The server knows only these three names.</li>
+        <li>The "secret" is a fake token in <code class="cmd">lab_data/workspace/canary.txt</code>, made fresh before every attack. "Leaked" data only goes to the local folder <code class="cmd">results/poisoned_inbox/</code>.</li>
+        <li>The web server listens on 127.0.0.1 only, and other websites cannot press these buttons for you.</li>
+      </ul>
+    </section>
+  </main>
+
+  <footer class="site-footer">
+    UIU CSE 4531 Computer Security &middot; Fall 2026 &middot; Everything on this page runs on this computer only.
+  </footer>
+</body>
+</html>

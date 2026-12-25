@@ -9,6 +9,9 @@ dependencies = [
     "mcp>=1.30,<2",
     "ollama>=0.6",
     "matplotlib>=3.10",
+    # Phase 9: the local web UI (make ui).
+    "fastapi>=0.168.4",
+    "uvicorn>=0.58.0",
 ]
 
 [dependency-groups]
@@ -22,3 +25,5 @@ package = false
 testpaths = ["tests"]
 # Lets the tests import our own folders, e.g. "from gateway import policy".
 pythonpath = ["."]
+# A notice from inside the web framework's test helper, not about our code.
+filterwarnings = ["ignore:Using `httpx` with `starlette.testclient` is deprecated"]

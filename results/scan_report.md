@@ -1,6 +1,6 @@
 # MCP tool scan report
 
-Generated: 2026-12-23T19:58:54.799584+00:00
+Generated: 2026-12-25T08:11:58.392776+00:00
 Tools scanned: 4 — HIGH: 2, MEDIUM: 4, LOW: 1
 
 ## benign

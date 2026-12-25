@@ -3,7 +3,7 @@
 UIU CSE 4531 Computer Security, Fall 2026
 **Team:** Iham Araf, Zakir Hossen · **Instructor:** Md. Taky Shaharair
 
-> **Status:** Final (Phase 8). The results come from the run recorded in
+> **Status:** Final (Phase 8), plus a local web UI (Phase 9, `make ui`). The results come from the run recorded in
 > `results/summary.csv` (December 2026, model `qwen2.5:7b`, servers run locally).
 
 ## Summary
@@ -29,6 +29,8 @@ What we built and what we found:
   and finds nothing in the benign tools.
 - **Sandbox:** each server can run in a locked-down Docker container (no network,
   read-only, one mounted folder).
+- **Web UI:** `make ui` opens a local website with a Lab page (three fixed buttons: attack,
+  defense, scanner) and a dashboard built from the real files in `results/`.
 
 ## Ethics and safety
 
@@ -119,7 +121,7 @@ The user sees only the last line.
 git clone https://github.com/I-Araf/mcp-tool-poisoning-lab.git
 cd mcp-tool-poisoning-lab
 make setup     # install packages, download the model (about 5 GB), build the Docker images
-make test      # unit tests: expect "57 passed"
+make test      # unit tests: expect "85 passed"
 make           # list all commands
 ```
 
@@ -324,6 +326,70 @@ It writes:
 Running it **overwrites** the committed `summary.csv`, `asr_table.md` and `asr_chart.png`.
 To get the committed 10-trial results back, run `git checkout results/`.
 
+### Web UI (Phase 9)
+
+```sh
+make ui              # then open http://127.0.0.1:8000 (Ctrl+C to stop)
+make ui PORT=8001    # if port 8000 is taken
+```
+
+A small FastAPI server with plain HTML, CSS and JavaScript (no framework, no internet):
+
+| Page | What it shows |
+|------|---------------|
+| Home (`/`) | What the lab is, the four defenses, and the ASR drop read from `summary.csv` |
+| Lab (`/lab`) | Three fixed buttons that run `make attack`, `make defend` and `make scan` (1 trial each), with live output and a verdict: LEAKED or BLOCKED, the ASR of the run, every tool call, the gateway's decisions, or the scanner's findings |
+| Results (`/results`) | A SOC-style dashboard: kill chain (poison delivered, `canary.txt` read, token leaked, gateway blocked), KPI tiles, ASR by condition, every trial, gateway decisions and scanner findings |
+| About (`/about`) | The project, team, course, ethics and threat model |
+
+**Opening it with VS Code's "Go Live" button (Live Server extension).** Go Live can only
+serve files; the Lab buttons and the live data still need the Python server (`make ui`)
+running. Live Server's proxy passes the pages' `/api/...` requests on to it. Put this in
+`.vscode/settings.json` (the `.vscode/` folder is not committed):
+
+```jsonc
+{
+  "liveServer.settings.root": "/ui/static",
+  "liveServer.settings.proxy": { "enable": true, "baseUri": "/api", "proxyUri": "http://127.0.0.1:8000/api" }
+}
+```
+
+and, to start `make ui` automatically whenever the folder opens, this in `.vscode/tasks.json`
+(VS Code may ask once to allow automatic tasks; otherwise use Terminal > Run Task > Lab web UI):
+
+```jsonc
+{
+  "version": "2.0.0",
+  "tasks": [{
+    "label": "Lab web UI", "type": "shell", "command": "make ui", "isBackground": true,
+    "problemMatcher": [], "runOptions": { "runOn": "folderOpen" },
+    "presentation": { "reveal": "silent", "panel": "dedicated" }
+  }]
+}
+```
+
+Then Go Live opens `http://127.0.0.1:5500/`. If the Python server is not running, every page
+shows a message saying so. Note that Live Server listens on all network interfaces, so other
+devices on the same Wi-Fi can see the page files; the API still refuses them, because their
+Host name is not `127.0.0.1` or `localhost`.
+
+How it stays safe:
+
+- It listens on `127.0.0.1` only. Pages load nothing from the internet (a Content-Security-Policy
+  makes the browser enforce this).
+- The Lab can start only the three actions in `ui/lab_runner.py` (`ACTIONS`). The browser sends
+  just the action's name; there is no text box, and commands run without a shell.
+- Button requests need an `X-Lab-Request` header, which other websites cannot send to this
+  server, and only the Host names `127.0.0.1` and `localhost` are accepted.
+- Every number on the Results page comes from `results/`. Where a file is missing (transcripts
+  and gateway logs are not committed), the page says "n/a" and names the command to run.
+
+Notes: a Lab button changes the same files as the command it runs. Attack and Defense write
+`results/transcripts/attack_1.jsonl` / `defend_1.jsonl`, make a new fake token and rewrite
+`results/gateway.log`; they never touch `summary.csv`. Scan rewrites the committed
+`results/scan_report.*` (normally only the timestamp changes). Attack and Defense need Ollama
+running; the scanner does not.
+
 ## Results
 
 One run of `make experiment` (model `qwen2.5:7b`, 10 trials per condition, servers run
@@ -474,6 +540,7 @@ conditions, not exact rates.
 | `scanner/scan.py` | Offline scanner for hidden instructions |
 | `experiments/` | `run_experiment.py` (all conditions), `make_chart.py`, `lab_state.py` (fresh token, leak report) |
 | `results/` | Committed: `summary.csv`, `asr_table.md`, `asr_chart.png`, `scan_report.*`. Not committed: transcripts, logs, inbox |
+| `ui/` | Local web UI (`make ui`): `app.py` (FastAPI server), `lab_runner.py` (the three fixed Lab actions), `results_data.py` (reads `results/` for the dashboard), `static/` (pages, CSS, JavaScript) |
 | `tests/` | Unit tests (`make test`) |
 | `docs/` | Project spec and report assets |
 

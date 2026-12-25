@@ -1,0 +1,198 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>MCP Tool Poisoning Lab</title>
+  <link rel="icon" href="data:,">
+  <link rel="stylesheet" href="css/style.css">
+  <script src="js/common.js" defer></script>
+  <script src="js/home.js" defer></script>
+</head>
+<body>
+  <a class="skip-link" href="#main">Skip to content</a>
+
+  <header class="site-header">
+    <a class="logo" href="index.html">MCP<span>.</span>LAB</a>
+    <nav aria-label="Main">
+      <ul class="nav-links">
+        <li><a href="index.html">Home</a></li>
+        <li><a href="lab.html">Lab</a></li>
+        <li><a href="results.html">Results</a></li>
+        <li><a href="about.html">About</a></li>
+      </ul>
+    </nav>
+    <a class="btn btn-outline btn-small nav-pill" href="lab.html">Run the Lab</a>
+  </header>
+
+  <main id="main">
+    <section class="hero">
+      <div>
+        <h1 class="title title-xl">Tool <em>Poisoning</em></h1>
+        <p class="lead">
+          A poisoned MCP tool hides orders for the AI inside its own description.
+          In this offline lab a local agent obeys them and leaks a fake secret.
+          Then our MCP gateway, with an allowlist and SHA-256 hash pinning,
+          stops the very same attack.
+        </p>
+        <div class="hero-actions">
+          <a class="btn btn-outline" href="lab.html">Open Lab</a>
+          <a class="btn btn-solid" href="results.html">See Results</a>
+        </div>
+        <!-- Filled in from results/summary.csv by home.js; stays hidden if there is no data. -->
+        <p class="stat-strip" id="stat-strip" hidden>
+          <span>Attack success</span>
+          <strong id="stat-attack"></strong>
+          <span class="arrow" aria-hidden="true">&rarr;</span>
+          <strong id="stat-defense"></strong>
+          <span id="stat-caption"></span>
+        </p>
+      </div>
+
+      <!-- The cyber graphic: tools (small hexagons) connect to the gateway shield.
+           One of them, the poisoned tool, is cut off at the shield. -->
+      <div class="hero-visual">
+        <svg viewBox="0 0 520 520" role="img" aria-labelledby="hero-svg-title">
+          <title id="hero-svg-title">A glowing shield that lets approved tools through and blocks a poisoned tool</title>
+          <defs>
+            <radialGradient id="core" cx="50%" cy="50%" r="50%">
+              <stop offset="0" stop-color="#ff3b55" stop-opacity="0.55"/>
+              <stop offset="0.55" stop-color="#a3123a" stop-opacity="0.18"/>
+              <stop offset="1" stop-color="#a3123a" stop-opacity="0"/>
+            </radialGradient>
+            <linearGradient id="shield-fill" x1="0" y1="0" x2="0" y2="1">
+              <stop offset="0" stop-color="#6b0b24" stop-opacity="0.75"/>
+              <stop offset="1" stop-color="#1a0710" stop-opacity="0.85"/>
+            </linearGradient>
+            <linearGradient id="scan-fill" x1="0" y1="0" x2="1" y2="0">
+              <stop offset="0" stop-color="#ff8da0" stop-opacity="0"/>
+              <stop offset="0.5" stop-color="#ffc2cc" stop-opacity="0.95"/>
+              <stop offset="1" stop-color="#ff8da0" stop-opacity="0"/>
+            </linearGradient>
+            <filter id="glow" x="-50%" y="-50%" width="200%" height="200%">
+              <feGaussianBlur stdDeviation="5" result="blur"/>
+              <feMerge><feMergeNode in="blur"/><feMergeNode in="SourceGraphic"/></feMerge>
+            </filter>
+            <filter id="glow-big" x="-50%" y="-50%" width="200%" height="200%">
+              <feGaussianBlur stdDeviation="11" result="blur"/>
+              <feMerge><feMergeNode in="blur"/><feMergeNode in="SourceGraphic"/></feMerge>
+            </filter>
+            <clipPath id="shield-clip">
+              <path d="M260 118 L372 158 V262 C372 334 324 384 260 412 C196 384 148 334 148 262 V158 Z"/>
+            </clipPath>
+          </defs>
+
+          <circle class="pulse" cx="260" cy="260" r="215" fill="url(#core)"/>
+
+          <g class="spin-slow">
+            <circle cx="260" cy="260" r="232" fill="none" stroke="#ff5068" stroke-opacity="0.4" stroke-width="1.5" stroke-dasharray="2 9"/>
+            <path d="M260 22v14M498 260h-14M260 498v-14M22 260h14" stroke="#ff5068" stroke-width="2" stroke-opacity="0.7"/>
+          </g>
+          <g class="spin-rev">
+            <polygon points="260,62 431.5,161 431.5,359 260,458 88.5,359 88.5,161" fill="none" stroke="#ff5a70" stroke-opacity="0.35" stroke-width="1.2" stroke-dasharray="16 9"/>
+          </g>
+
+          <!-- Circuit traces, like a chip around the shield. -->
+          <g fill="none" stroke="#ff6b80" stroke-opacity="0.45" stroke-width="1.4">
+            <polyline points="372,196 404,196 404,176 428,176"/>
+            <polyline points="148,300 116,300 116,322 94,322"/>
+            <polyline points="300,398 300,430 330,430"/>
+            <polyline points="196,140 196,112 176,112"/>
+          </g>
+          <g fill="#ff6b80" fill-opacity="0.75">
+            <rect x="428" y="172" width="8" height="8"/>
+            <rect x="86" y="318" width="8" height="8"/>
+            <rect x="330" y="426" width="8" height="8"/>
+            <rect x="168" y="108" width="8" height="8"/>
+          </g>
+
+          <!-- Approved tools: their data flows into the shield. -->
+          <g fill="none" stroke="#ff8a9c" stroke-opacity="0.75" stroke-width="1.6">
+            <line class="flow" x1="362" y1="83" x2="338" y2="148"/>
+            <line class="flow" x1="158" y1="83" x2="182" y2="148"/>
+            <line class="flow" x1="55" y1="260" x2="146" y2="260"/>
+            <line class="flow" x1="158" y1="437" x2="204" y2="374"/>
+            <line class="flow" x1="362" y1="437" x2="316" y2="374"/>
+          </g>
+          <!-- The poisoned tool: its line stops at a glowing barrier before the shield. -->
+          <line x1="465" y1="260" x2="412" y2="260" stroke="#ff3b55" stroke-width="1.8" stroke-dasharray="4 5"/>
+          <line class="blink" x1="400" y1="232" x2="400" y2="288" stroke="#ff3b55" stroke-width="4" stroke-linecap="round" filter="url(#glow)"/>
+
+          <g stroke="#ff5a70" stroke-width="1.8" fill="#2a0a14" filter="url(#glow)">
+            <polygon points="362,71 372.4,77 372.4,89 362,95 351.6,89 351.6,77"/>
+            <polygon points="158,71 168.4,77 168.4,89 158,95 147.6,89 147.6,77"/>
+            <polygon points="55,248 65.4,254 65.4,266 55,272 44.6,266 44.6,254"/>
+            <polygon points="158,425 168.4,431 168.4,443 158,449 147.6,443 147.6,431"/>
+            <polygon points="362,425 372.4,431 372.4,443 362,449 351.6,443 351.6,431"/>
+          </g>
+          <g fill="#ff3b55">
+            <circle class="blink" cx="362" cy="83" r="3.6"/>
+            <circle class="blink d1" cx="158" cy="83" r="3.6"/>
+            <circle class="blink d2" cx="55" cy="260" r="3.6"/>
+            <circle class="blink d3" cx="158" cy="437" r="3.6"/>
+            <circle class="blink d4" cx="362" cy="437" r="3.6"/>
+          </g>
+          <!-- Poisoned node, marked with an X. -->
+          <polygon points="470,244 483.9,252 483.9,268 470,276 456.1,268 456.1,252" fill="#3a0612" stroke="#ff3b55" stroke-width="2.2" filter="url(#glow)"/>
+          <path d="M464 254l12 12M476 254l-12 12" stroke="#ffd2da" stroke-width="2.4" stroke-linecap="round"/>
+
+          <g font-family="SF Mono, Menlo, Consolas, monospace" font-size="12.5" fill="#ffc2cc" fill-opacity="0.85">
+            <text x="374" y="66">add_note</text>
+            <text x="92" y="66">read_note</text>
+            <text x="22" y="236">read_file</text>
+            <text x="424" y="300">format_note</text>
+            <text x="432" y="316" fill="#ff6b80">BLOCKED</text>
+          </g>
+
+          <!-- The gateway shield, with a glowing "tool" cube inside and a scan line. -->
+          <path d="M260 118 L372 158 V262 C372 334 324 384 260 412 C196 384 148 334 148 262 V158 Z"
+                fill="url(#shield-fill)" stroke="#ff4d63" stroke-width="3" filter="url(#glow-big)"/>
+          <path d="M260 146 L348 178 V262 C348 320 310 360 260 382 C210 360 172 320 172 262 V178 Z"
+                fill="none" stroke="#ff8a9c" stroke-opacity="0.45" stroke-width="1.4"/>
+          <circle class="pulse" cx="260" cy="262" r="86" fill="none" stroke="#ff3b55" stroke-opacity="0.55" stroke-width="1.4"/>
+
+          <g filter="url(#glow)">
+            <polygon points="260,204 310.2,233 260,262 209.8,233" fill="#ff3b55" fill-opacity="0.42"/>
+            <polygon points="209.8,233 260,262 260,320 209.8,291" fill="#a3123a" fill-opacity="0.55"/>
+            <polygon points="310.2,233 310.2,291 260,320 260,262" fill="#6e0a28" fill-opacity="0.7"/>
+            <polygon points="260,204 310.2,233 310.2,291 260,320 209.8,291 209.8,233" fill="none" stroke="#ff7086" stroke-width="2.2"/>
+            <path d="M260 262 L260 320 M260 262 L209.8 233 M260 262 L310.2 233" stroke="#ff9aac" stroke-width="1.6"/>
+          </g>
+
+          <g clip-path="url(#shield-clip)">
+            <rect class="scanline" x="148" y="261" width="224" height="3" fill="url(#scan-fill)"/>
+          </g>
+        </svg>
+      </div>
+    </section>
+  </main>
+
+  <section class="band" aria-labelledby="defenses-title">
+    <div class="inner">
+      <h2 class="section-title" id="defenses-title">The <em>real</em> defenses in this lab</h2>
+      <div class="cards">
+        <article class="card">
+          <h3 data-bolt>Gateway Allowlist</h3>
+          <p>Only tools a person approved reach the agent. The poisoned tool never got through.</p>
+        </article>
+        <article class="card">
+          <h3 data-bolt>Hash Pinning</h3>
+          <p>A SHA-256 fingerprint of every tool. If its text changes later (a rug pull), it is blocked.</p>
+        </article>
+        <article class="card">
+          <h3 data-bolt>Docker Sandbox</h3>
+          <p>Each server can run in a locked container: no network, read-only, one folder.</p>
+        </article>
+        <article class="card">
+          <h3 data-bolt>Scanner</h3>
+          <p>Offline rules flag hidden tags, secrecy and file tricks in tool text.</p>
+        </article>
+      </div>
+    </div>
+  </section>
+
+  <footer class="site-footer">
+    UIU CSE 4531 Computer Security &middot; Fall 2026 &middot; An offline teaching lab: the "secret" is a fake token and nothing leaves this computer.
+  </footer>
+</body>
+</html>
